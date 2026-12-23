@@ -675,7 +675,11 @@ async function sendWithKeyboard(text, keyboard) {
 async function editTelegramMessage(chatId, messageId, text, keyboard) {
   const payload = { chat_id: chatId, message_id: parseInt(messageId), text, parse_mode: 'Markdown' };
   if (keyboard !== undefined) payload.reply_markup = keyboard;
-  const res = await telegramRequest('editMessageText', payload);
+  // axios throws on a 400, so hand Telegram's reply body to the check below.
+  const res = await telegramRequest('editMessageText', payload).catch(e => {
+    if (e.response?.status === 400) return e.response.data;
+    throw e;
+  });
   if (!res.ok && !(res.description && res.description.includes('not modified'))) {
     console.error(`Edit error (${chatId}):`, res.description);
   }
