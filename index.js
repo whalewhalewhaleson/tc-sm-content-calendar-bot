@@ -653,10 +653,20 @@ async function telegramRequest(method, payload) {
 }
 
 async function sendTelegramMessage(text) {
-  await Promise.all(CHAT_IDS.map(chatId =>
-    telegramRequest('sendMessage', { chat_id: chatId, text, parse_mode: 'Markdown' })
-      .catch(e => console.error(`sendMessage error (${chatId}):`, e.message))
-  ));
+  await Promise.all(CHAT_IDS.map(async chatId => {
+    const send = () => telegramRequest('sendMessage', { chat_id: chatId, text, parse_mode: 'Markdown' });
+    // Log these fields only: e.config holds the bot token.
+    const log = (what, e) => console.error(`${what} (${chatId}):`, e.code, e.response?.status, e.response?.data?.description, e.message);
+    try {
+      await send();
+    } catch (e) {
+      if (e.response) return log('sendMessage error', e);
+      // No reply from Telegram, so try once more. If the first send did arrive, the group sees it twice.
+      log('sendMessage no reply, retrying', e);
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      await send().catch(e2 => log('sendMessage error', e2));
+    }
+  }));
 }
 
 // Sends to all groups, returns [{ chatId, messageId }, ...]
